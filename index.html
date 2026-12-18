@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SoundCraft PR board</title>
+<style>
+  :root { --bg:#14161a; --panel:#1c1f26; --card:#232733; --line:#2e3340; --txt:#e4e7ee; --dim:#8a90a0;
+          --green:#3fb96a; --red:#e05555; --amber:#d9a03f; --blue:#4f8fd9; --purple:#9a6fd0; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:13px/1.45 "Segoe UI",system-ui,sans-serif; display:flex; }
+  /* left pane */
+  #side { width:190px; flex:0 0 auto; background:var(--panel); border-right:1px solid var(--line); min-height:100vh; padding:10px; transition:margin-left .15s; }
+  #side.closed { margin-left:-190px; }
+  #side h3 { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:14px 0 6px; }
+  #side button, #side select { width:100%; margin-bottom:6px; background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:5px; padding:5px 8px; cursor:pointer; font-size:12px; text-align:left; }
+  #side button:hover, #side select:hover { border-color:var(--blue); }
+  /* header + board */
+  #main { flex:1; min-width:0; display:flex; flex-direction:column; height:100vh; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  h1 { font-size:15px; margin:0; }
+  #burger { background:var(--card); border:1px solid var(--line); border-radius:5px; color:var(--txt); padding:5px 10px; cursor:pointer; }
+  .metric { font-size:12px; color:var(--dim); }
+  .metric b { color:var(--txt); font-size:14px; }
+  .bar { display:inline-block; width:90px; height:7px; background:var(--line); border-radius:3px; vertical-align:middle; margin-left:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--green); }
+  #updated { color:var(--dim); font-size:12px; margin-left:auto; }
+  #refresh { background:var(--card); border:1px solid var(--line); border-radius:5px; color:var(--txt); padding:4px 9px; cursor:pointer; font-size:12px; }
+  #errbar { display:none; background:#4a1f1f; color:#ff9c9c; padding:6px 16px; font-size:12px; }
+  #errbar.show { display:block; }
+  #flowbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:7px 16px; border-bottom:1px solid var(--line); font-size:12px; }
+  .flow { padding:2px 9px; border-radius:9px; background:var(--card); border:1px solid var(--line); }
+  .flow b { font-size:13px; }
+  .flow.maintainer { border-color:#7a3535; color:#ffb0b0; }
+  .flow.author { border-color:#7a5a35; color:#ffd9a0; }
+  .flow.nobody { border-color:#3a4a55; color:#9ab8cc; }
+  .flow.healthy { border-color:#2a5a3a; color:#8fd9a8; }
+  #verdict { color:var(--dim); font-style:italic; margin-left:auto; }
+  .tag.kind-meas { background:#1e4028; color:var(--green); }
+  .tag.kind-est { background:#4a3a1f; color:var(--amber); }
+  #board { display:flex; gap:10px; padding:12px 16px 4px; align-items:stretch; flex:1; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--blue) var(--line); }
+  #board::-webkit-scrollbar { height:10px; }
+  #board::-webkit-scrollbar-track { background:var(--line); }
+  #board::-webkit-scrollbar-thumb { background:var(--blue); border-radius:5px; }
+  .col { overflow-y:auto; overflow-x:hidden; max-height:100%; }
+  .col { flex:0 0 240px; background:var(--panel); border:1px solid var(--line); border-radius:8px; min-height:200px; }
+  .col.dead { opacity:.55; border-style:dashed; }
+  .col h2 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:0; padding:9px 10px 6px; border-bottom:1px solid var(--line); }
+  .col h2 .n { float:right; background:var(--line); border-radius:8px; padding:0 7px; font-weight:600; }
+  .card { margin:7px; padding:8px 9px; background:var(--card); border:1px solid var(--line); border-radius:6px; }
+  .card:hover { border-color:var(--blue); }
+  .card .t { font-weight:600; margin-bottom:5px; overflow-wrap:anywhere; }
+  .card a { color:var(--blue); text-decoration:none; }
+  .meta { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .tag { font-size:11px; padding:1px 6px; border-radius:8px; background:var(--line); color:var(--dim); }
+  .tag.p-critical { background:#5a2020; color:#ff9c9c; } .tag.p-high { background:#5a3a20; color:#ffcf9c; }
+  .tag.p-medium { background:#2a3a55; color:#9cc2ff; } .tag.p-low { background:#26303a; color:#9aa; }
+  .tag.approved { background:#1e4028; color:var(--green); } .tag.changes { background:#4a1f1f; color:var(--red); }
+  .tag.conflict { background:#4a1f35; color:#e08bb0; } .tag.ours { background:#3a2a55; color:#c9aaff; }
+  .tag.idle { color:var(--amber); }
+  .tag.issue { background:#1e3040; color:#7fc4e0; } .tag.norev { color:var(--amber); }
+  .tag.mvp-alpha-gate { background:#5a2020; color:#ff9c9c; }
+  .tag.mvp-on-path { background:#1e3a55; color:#9cc2ff; }
+  .tag.mvp-wishlist { background:#26303a; color:#8a90a0; }
+  .card.issue { border-left:3px solid var(--purple); }
+  .card.issue .t { font-style:italic; }
+  .who { color:var(--dim); font-size:11px; margin-top:4px; }
+  .who b { color:var(--txt); font-weight:600; }
+  .issues { color:var(--dim); font-size:11px; margin-top:3px; overflow-wrap:anywhere; }
+  /* modal */
+  #overlay, #overlay2 { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:10; }
+  #overlay.open, #overlay2.open { display:flex; align-items:center; justify-content:center; }
+  #modal { background:var(--panel); border:1px solid var(--line); border-radius:8px; width:560px; max-height:80vh; overflow:auto; padding:14px 18px; }
+  #modal h2 { margin:0 0 10px; font-size:14px; }
+  #modal table { width:100%; border-collapse:collapse; font-size:12px; }
+  #modal th { text-align:left; color:var(--dim); font-weight:600; padding:4px 6px; border-bottom:1px solid var(--line); }
+  #modal td { padding:4px 6px; border-bottom:1px solid var(--line); }
+  #modal .m { color:var(--green); font-weight:600; }
+  #modal .x { float:right; }
+  /* ticket detail modal */
+  #dmodal { background:var(--panel); border:1px solid var(--line); border-radius:8px; width:720px; max-width:92vw; max-height:84vh; overflow:auto; padding:16px 20px; }
+  #dmodal .x { float:right; background:var(--card); border:1px solid var(--line); border-radius:5px; color:var(--txt); padding:4px 9px; cursor:pointer; }
+  #dmodal h2 { margin:0 0 4px; font-size:15px; }
+  #dmodal .dmeta { color:var(--dim); font-size:12px; margin-bottom:10px; }
+  #dmodal .dmeta b { color:var(--txt); }
+  #dmodal .sect { margin:12px 0 4px; font-size:11px; font-weight:700; color:var(--dim); text-transform:uppercase; letter-spacing:.5px; }
+  #dmodal .body { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:9px 11px; font-size:12.5px; white-space:pre-wrap; word-break:break-word; max-height:300px; overflow:auto; }
+  #dmodal .cmt { border-left:2px solid var(--line); margin:6px 0; padding:5px 10px; font-size:12px; }
+  #dmodal .cmt .who { color:var(--blue); font-weight:600; }
+  #dmodal .cmt .when { color:var(--dim); font-size:11px; margin-left:6px; }
+  #dmodal .cmt .cb { white-space:pre-wrap; word-break:break-word; margin-top:3px; color:var(--txt); }
+  #dmodal .rev { border-left:2px solid var(--line); margin:6px 0; padding:5px 10px; font-size:12px; }
+  #dmodal .rev.APPROVED { border-color:var(--green); }
+  #dmodal .rev.CHANGES_REQUESTED { border-color:#e06c75; }
+  #dmodal .dloading { color:var(--dim); padding:20px; text-align:center; }
+  .card { cursor:pointer; }
+  .card .t a { pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="side">
+  <button id="contributors">Contributors</button>
+  <h3>Filter</h3>
+  <select id="f-priority">
+    <option value="">Priority: all</option>
+    <option value="critical">critical</option>
+    <option value="high">high</option>
+    <option value="medium">medium</option>
+    <option value="low">low</option>
+    <option value="none">unlabeled</option>
+  </select>
+  <select id="f-stage">
+    <option value="">Stage: all</option>
+    <option value="untouched">New / untouched</option>
+    <option value="working">In progress</option>
+    <option value="open">Awaiting review</option>
+    <option value="needs_work">Needs author</option>
+    <option value="ready">Ready to merge</option>
+    <option value="idle">Abandoned?</option>
+    <option value="stuck">Author gone?</option>
+    <option value="complete">Done</option>
+  </select>
+  <button id="hideWish">Hide wishlist: on</button>
+  <button id="clear">Clear filters</button>
+</div>
+<div id="main">
+<header>
+  <button id="burger">☰</button>
+  <h1>SoundCraft queue board</h1>
+  <span class="metric" id="m-real"></span>
+  <span class="metric" id="m-ess"></span>
+  <span class="metric" id="m-parity"></span>
+  <span class="metric" id="m-hot"></span>
+  <button id="refresh">⟳ refresh</button>
+  <span id="updated"></span>
+</header>
+<div id="errbar"></div>
+<div id="flowbar"></div>
+<div id="board"></div>
+</div>
+<div id="overlay"><div id="modal">
+  <button class="x" id="close-modal">✕</button>
+  <h2>Contributors — last 30 days</h2>
+  <table><thead><tr><th>author</th><th>merged/30d</th><th>open</th><th>drafts</th><th>merge rate</th></tr></thead><tbody id="authors"></tbody></table>
+</div></div>
+<div id="overlay2"><div id="dmodal">
+  <button class="x" id="close-detail">✕</button>
+  <div id="dcontent"><div class="dloading">loading…</div></div>
+</div></div>
+<script>
+const COLS = [
+  ["untouched","New / untouched", "A reported issue — nobody owns it, nobody is working on it"],
+  ["working",  "In progress",     "Issue claimed/labeled, or a PR still being written (draft)"],
+  ["open",     "Awaiting review", "PR submitted, waiting on a maintainer's verdict"],
+  ["needs_work","Needs author",   "Reviewer asked for changes — author owes a fix"],
+  ["ready",    "Ready to merge",  "Approved — maintainer just needs to merge it"],
+  ["complete", "Done (14d)",      "Merged in the last 14 days"],
+  ["idle",     "Abandoned?",      "No review and no update in 14+ days — nobody is touching it"],
+  ["stuck",    "Author gone?",    "Changes requested but author silent 10+ days — the PR may be dead"],
+];
+const DEAD = ["idle", "stuck"];
+let oursOnly = false, last = null;
+let hideWish = (localStorage.getItem("hideWish") ?? "on") === "on";
+const fp = document.getElementById("f-priority"), fs = document.getElementById("f-stage");
+async function load(force) {
+  const up = document.getElementById("updated");
+  up.textContent = "pulling…";
+  try {
+    const r = await fetch("board.json?ts=" + Date.now());
+    const d = await r.json();
+    last = d;
+    render(d);
+  } catch (e) {
+    up.textContent = "pull failed — retrying in 5m";
+    const eb = document.getElementById("errbar");
+    eb.textContent = "⚠ could not reach the board server: " + e.message;
+    eb.classList.add("show");
+    if (!last) document.getElementById("board").innerHTML =
+      '<div style="padding:20px;color:var(--dim)">no data — board.py is not reachable.</div>';
+  }
+}
+function esc(s){const e=document.createElement("i");e.textContent=s;return e.innerHTML}
+function render(d) {
+  const eb = document.getElementById("errbar");
+  if (d.error) { eb.textContent = "⚠ " + d.error; eb.classList.add("show"); }
+  else eb.classList.remove("show");
+  document.getElementById("updated").textContent =
+    "pulled " + new Date(d.generated).toLocaleTimeString() + (d.stale ? " — STALE" : "");
+  const r = d.readiness || {};
+  const doc = d.parity_doc || {};
+  const dt = "maintainer parity doc" +
+    (doc.updated ? " — updated " + doc.updated : "") +
+    (doc.reviewed ? " (last reviewed " + doc.reviewed + ")" : "") +
+    (doc.error ? " — doc fetch failed: " + doc.error : "");
+  const ktag = m => `<span class="tag kind-${m.kind === "measured" ? "meas" : "est"}" title="${esc(dt)}">${m.kind}</span>`;
+  if (r.real_work) document.getElementById("m-real").innerHTML =
+    `ready-for-real-work <b>${r.real_work.value}%</b> <span class="bar"><i style="width:${r.real_work.value}%"></i></span> ${ktag(r.real_work)}`;
+  if (r.essentials) document.getElementById("m-ess").innerHTML =
+    `essentials <b>${r.essentials.value}%</b> <span class="bar"><i style="width:${r.essentials.value}%"></i></span> ${ktag(r.essentials)}`;
+  if (r.menu_parity) document.getElementById("m-parity").innerHTML =
+    `menu parity <b>${r.menu_parity.value}/512</b> ${ktag(r.menu_parity)}`;
+  if (d.hot_issues) document.getElementById("m-hot").innerHTML =
+    `critical/high issues: <b>${d.hot_issues.uncovered}</b> uncovered of ${d.hot_issues.total}`;
+  const tbody = document.getElementById("authors");
+  tbody.innerHTML = "";
+  for (const a of (d.authors || [])) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><b>${esc(a.name)}</b></td><td class="m">${a.merged_30d}</td><td>${a.open}</td><td>${a.draft}</td><td>${a.merge_rate}%</td>`;
+    tbody.appendChild(tr);
+  }
+  let cards = d.cards;
+  if (hideWish) cards = cards.filter(c => c.mvp !== "wishlist");
+  if (oursOnly) cards = cards.filter(c => c.ours);
+  if (fp.value) cards = cards.filter(c => fp.value === "none" ? !c.priority : c.priority === fp.value);
+  if (fs.value) cards = cards.filter(c => c.stage === fs.value);
+  renderFlow(cards);
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  for (const [key, label, tip] of COLS) {
+    const list = cards.filter(c => c.stage === key).sort((a,b) => b.idle_days - a.idle_days);
+    const col = document.createElement("div");
+    col.className = "col" + (DEAD.includes(key) ? " dead" : "");
+    col.innerHTML = `<h2 title="${esc(tip)}">${label}<span class="n">${list.length}</span></h2>`;
+    for (const c of list) col.appendChild(card(c));
+    board.appendChild(col);
+  }
+}
+// Flow strip: who's holding the queue — computed from the FILTERED card set so it
+// always answers "why are these tickets stuck" for exactly what you're looking at.
+function renderFlow(cards) {
+  const buckets = {
+    review:      {label: "awaiting review", cls: "maintainer", hint: "waiting on maintainer review", cards: []},
+    merge:       {label: "ready to merge", cls: "maintainer", hint: "approved — waiting on maintainer merge", cards: []},
+    author:      {label: "needs author", cls: "author", hint: "reviewer asked for changes — contributor owes a fix", cards: []},
+    gone:        {label: "abandoned", cls: "author", hint: "changes requested / no activity — contributor likely gone", cards: []},
+    active:      {label: "actively worked", cls: "healthy", hint: "claimed/draft AND updated within 7d", cards: []},
+    stale_claim: {label: "stale claims", cls: "nobody", hint: "claimed but silent 7d+ — claim looks expired", cards: []},
+    untouched:   {label: "untouched", cls: "nobody", hint: "no owner, no work started", cards: []},
+  };
+  for (const c of cards) {
+    const idle = c.idle_days || 0;
+    if (c.stage === "open") buckets.review.cards.push(c);
+    else if (c.stage === "ready") buckets.merge.cards.push(c);
+    else if (c.stage === "needs_work") buckets.author.cards.push(c);
+    else if (c.stage === "stuck" || c.stage === "idle") buckets.gone.cards.push(c);
+    else if (c.stage === "untouched") buckets.untouched.cards.push(c);
+    else if (c.stage === "working") (idle < 7 ? buckets.active : buckets.stale_claim).cards.push(c);
+  }
+  const bar = document.getElementById("flowbar");
+  bar.innerHTML = "";
+  for (const b of Object.values(buckets)) {
+    if (!b.cards.length) continue;
+    const oldest = Math.max(...b.cards.map(c => c.idle_days || 0));
+    const el = document.createElement("span");
+    el.className = "flow " + b.cls;
+    el.title = b.hint;
+    el.innerHTML = `${b.label} <b>${b.cards.length}</b>${oldest ? ` · oldest ${oldest}d` : ""}`;
+    bar.appendChild(el);
+  }
+  // verdict: which side is holding the queue — so you know who to push on
+  const maint = buckets.review.cards.length + buckets.merge.cards.length;
+  const authors = buckets.author.cards.length + buckets.gone.cards.length;
+  const claims = buckets.stale_claim.cards.length;
+  let v;
+  if (!cards.length) v = "nothing in view";
+  else if (maint >= authors && maint >= claims && maint > 0)
+    v = `push: maintainer — ${buckets.review.cards.length} need review, ${buckets.merge.cards.length} approved await merge`;
+  else if (claims > authors)
+    v = `push: free the claims — ${claims} tickets claimed but silent; comment/poke or take over`;
+  else
+    v = `push: contributors — ${buckets.author.cards.length} owe fixes, ${buckets.gone.cards.length} look abandoned (adopt or close)`;
+  const ve = document.createElement("span");
+  ve.id = "verdict";
+  ve.textContent = v;
+  bar.appendChild(ve);
+}
+function card(c) {
+  const el = document.createElement("div");
+  el.className = "card" + (c.kind === "issue" ? " issue" : "");
+  el.title = (c.stage_reason || "") + (c.idle_days != null ? ` · idle ${c.idle_days}d` : "");
+  let tags = "";
+  if (c.kind === "issue") tags += `<span class="tag issue">issue</span>`;
+  if (c.mvp) tags += `<span class="tag mvp-${c.mvp}" title="MVP alignment: ${c.mvp} (our tier vs maintainer gaps.md)">${c.mvp === "alpha-gate" ? "α-gate" : c.mvp}</span>`;
+  if (c.priority) tags += `<span class="tag p-${c.priority}">${c.priority}</span>`;
+  if (c.review_state === "APPROVED") tags += `<span class="tag approved">approved</span>`;
+  if (c.review_state === "CHANGES_REQUESTED") tags += `<span class="tag changes">changes</span>`;
+  if (c.mergeable === "CONFLICTING") tags += `<span class="tag conflict">conflict</span>`;
+  if (c.draft) tags += `<span class="tag">draft</span>`;
+  if (c.no_reviews) tags += `<span class="tag norev">no reviews yet</span>`;
+    if (c.idle_days >= 10) tags += `<span class="tag idle">${c.idle_days}d idle</span>`;
+  const who = c.reviewers.length ? `<b>${esc(c.author)}</b> → ${c.reviewers.map(esc).join(", ")}` : `<b>${esc(c.author)}</b>`;
+  const issues = (c.kind !== "issue" && c.issues.length) ? `<div class="issues">issues: ${c.issues.map(i => "#"+i).join(" ")}</div>` : "";
+  el.innerHTML = `<div class="t"><a href="${c.url}" target="_blank">#${c.number}</a> ${esc(c.title)}</div>
+    <div class="meta">${tags}</div><div class="who">${who}</div>${issues}`;
+  el.onclick = () => window.open(c.url, "_blank");
+  return el;
+}
+const fmt = iso => iso ? iso.slice(0, 10) : "?";
+async function openDetail(num, kind) {
+  document.getElementById("overlay2").classList.add("open");
+  const dc = document.getElementById("dcontent");
+  dc.innerHTML = `<div class="dloading">loading #${num}…</div>`;
+  const d = await (await fetch(`/api/detail?number=${num}&kind=${kind}`)).json();
+  if (d.error) { dc.innerHTML = `<div class="dloading">error: ${esc(d.error)}</div>`; return; }
+  const kindTag = kind === "issue" ? "issue" : (d.draft ? "draft PR" : "PR");
+  let meta = `<b>#${d.number}</b> · ${esc(d.state || "")} ${kindTag} · by <b>${esc(d.author || "?")}</b> · ${fmt(d.created)} → ${fmt(d.updated)}`;
+  if (d.labels && d.labels.length) meta += ` · ${d.labels.map(esc).join(", ")}`;
+  if (d.assignees && d.assignees.length) meta += ` · assignees: ${d.assignees.map(esc).join(", ")}`;
+  if (d.milestone) meta += ` · milestone: ${esc(d.milestone)}`;
+  let extra = "";
+  if (kind === "pr") {
+    extra = `<div class="dmeta"><b>${esc(d.branch || "")}</b> → ${esc(d.base || "")} · ` +
+      `<span style="color:var(--green)">+${d.diff ? d.diff["+"] : 0}</span> ` +
+      `<span style="color:#e06c75">-${d.diff ? d.diff["-"] : 0}</span> · ${d.diff ? d.diff.files : 0} files` +
+      (d.mergeable ? ` · mergeable: ${d.mergeable}` : "") +
+      (d.checks && Object.keys(d.checks).length ? ` · checks: ${Object.entries(d.checks).map(([k,v]) => `${k}×${v}`).join(" ")}` : "") + `</div>`;
+  }
+  const body = d.body ? `<div class="sect">description</div><div class="body">${esc(d.body)}</div>` : `<div class="dmeta" style="margin:10px 0">(no description)</div>`;
+  let revs = "";
+  if (d.reviews && d.reviews.length) {
+    revs = `<div class="sect">reviews (${d.reviews.length})</div>` + d.reviews.map(r =>
+      `<div class="rev ${r.state}"><span class="who">${esc(r.author || "?")}</span> <b>${r.state}</b><span class="when">${fmt(r.at)}</span>` +
+      (r.body ? `<div class="cb">${esc(r.body)}</div>` : "") + `</div>`).join("");
+  }
+  let cmts = "";
+  if (d.comments && d.comments.length) {
+    cmts = `<div class="sect">comments (${d.comments.length})</div>` + d.comments.map(c =>
+      `<div class="cmt"><span class="who">${esc(c.author || "?")}</span><span class="when">${fmt(c.at)}</span><div class="cb">${esc(c.body)}</div></div>`).join("");
+  }
+  dc.innerHTML = `<h2><a href="${d.url}" target="_blank" style="color:var(--blue)">#${d.number}</a> ${esc(d.title)}</h2>
+    <div class="dmeta">${meta} · <a href="${d.url}" target="_blank" style="color:var(--blue)">open on GitHub ↗</a></div>${extra}${body}${revs}${cmts}`;
+}
+document.getElementById("burger").onclick = () => document.getElementById("side").classList.toggle("closed");
+document.getElementById("contributors").onclick = () => document.getElementById("overlay").classList.add("open");
+document.getElementById("close-modal").onclick = () => document.getElementById("overlay").classList.remove("open");
+document.getElementById("overlay").onclick = e => { if (e.target.id === "overlay") e.target.classList.remove("open"); };
+document.getElementById("close-detail").onclick = () => document.getElementById("overlay2").classList.remove("open");
+document.getElementById("overlay2").onclick = e => { if (e.target.id === "overlay2") e.target.classList.remove("open"); };
+
+document.getElementById("refresh").onclick = () => load(true);
+const hw = document.getElementById("hideWish");
+hw.textContent = "Hide wishlist: " + (hideWish ? "on" : "off");
+hw.onclick = () => {
+  hideWish = !hideWish;
+  localStorage.setItem("hideWish", hideWish ? "on" : "off");
+  hw.textContent = "Hide wishlist: " + (hideWish ? "on" : "off");
+  if (last) render(last);
+};
+document.getElementById("clear").onclick = () => { fp.value = ""; fs.value = ""; hideWish = false; localStorage.setItem("hideWish", "off"); document.getElementById("hideWish").textContent = "Hide wishlist: off"; render(last); };
+fp.onchange = fs.onchange = () => render(last);
+load(false);
+setInterval(() => load(false), 300000); // 5 min
+</script>
+</body>
+</html>
