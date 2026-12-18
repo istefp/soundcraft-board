@@ -61,6 +61,8 @@
   .tag.mvp-alpha-gate { background:#5a2020; color:#ff9c9c; }
   .tag.mvp-on-path { background:#1e3a55; color:#9cc2ff; }
   .tag.mvp-wishlist { background:#26303a; color:#8a90a0; }
+  .tag.mvp-closeable { background:#3a4a20; color:#c8e08a; }
+  .tag.mvp-needs-info { background:#4a3a55; color:#d0aaff; }
   .card.issue { border-left:3px solid var(--purple); }
   .card.issue .t { font-style:italic; }
   .who { color:var(--dim); font-size:11px; margin-top:4px; }
@@ -279,7 +281,7 @@ function card(c) {
   el.title = (c.stage_reason || "") + (c.idle_days != null ? ` · idle ${c.idle_days}d` : "");
   let tags = "";
   if (c.kind === "issue") tags += `<span class="tag issue">issue</span>`;
-  if (c.mvp) tags += `<span class="tag mvp-${c.mvp}" title="MVP alignment: ${c.mvp} (our tier vs maintainer gaps.md)">${c.mvp === "alpha-gate" ? "α-gate" : c.mvp}</span>`;
+  if (c.mvp) tags += `<span class="tag mvp-${c.mvp}" title="MVP alignment: ${c.mvp}${c.audit_reason ? ' — ' + esc(c.audit_reason) : ' (keyword tier vs gaps.md)'}">${c.mvp === "alpha-gate" ? "α-gate" : c.mvp}</span>`;
   if (c.priority) tags += `<span class="tag p-${c.priority}">${c.priority}</span>`;
   if (c.review_state === "APPROVED") tags += `<span class="tag approved">approved</span>`;
   if (c.review_state === "CHANGES_REQUESTED") tags += `<span class="tag changes">changes</span>`;
