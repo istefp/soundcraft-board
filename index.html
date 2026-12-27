@@ -130,6 +130,7 @@
   <h1>SoundCraft queue board</h1>
   <span class="metric" id="m-real"></span>
   <span class="metric" id="m-ess"></span>
+  <span class="metric" id="m-await"></span>
   <span class="metric" id="m-parity"></span>
   <span class="metric" id="m-hot"></span>
   <button id="refresh">⟳ refresh</button>
@@ -198,6 +199,22 @@ function render(d) {
     `ready-for-real-work <b>${r.real_work.value}%</b> <span class="bar"><i style="width:${r.real_work.value}%"></i></span> ${ktag(r.real_work)}`;
   if (r.essentials) document.getElementById("m-ess").innerHTML =
     `essentials <b>${r.essentials.value}%</b> <span class="bar"><i style="width:${r.essentials.value}%"></i></span> ${ktag(r.essentials)}`;
+  const aw = d.ready_if_approved;
+  if (aw) {
+    const s = aw.by_state || {};
+    const parts = [
+      s.approved ? `${s.approved} approved` : null,
+      s.review ? `${s.review} in review` : null,
+      s.changes ? `${s.changes} changes-req` : null,
+      s.draft ? `${s.draft} draft` : null,
+    ].filter(Boolean).join(" · ");
+    const tiers = aw.tiers || {};
+    const tstr = ["alpha-gate", "on-path"].filter(t => tiers[t]).map(t => `${tiers[t]} ${t}`).join(" + ");
+    document.getElementById("m-await").innerHTML =
+      `ready if approved <b>${aw.issues} issues (${aw.pct}%)</b> <span class="bar"><i style="width:${aw.pct}%"></i></span> — ${aw.prs} PRs: ${parts}` +
+      (tstr ? ` · ${tstr}` : "") +
+      (aw.hot ? ` · ${aw.hot}/${aw.hot_total} crit+high` : "");
+  }
   if (r.menu_parity) document.getElementById("m-parity").innerHTML =
     `menu parity <b>${r.menu_parity.value}/512</b> ${ktag(r.menu_parity)}`;
   if (d.hot_issues) document.getElementById("m-hot").innerHTML =
