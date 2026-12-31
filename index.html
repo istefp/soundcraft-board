@@ -132,6 +132,7 @@
   <span class="metric" id="m-ess"></span>
   <span class="metric" id="m-await"></span>
   <span class="metric" id="m-parity"></span>
+  <span class="metric" id="m-roadmap"></span>
   <span class="metric" id="m-hot"></span>
   <button id="refresh">⟳ refresh</button>
   <span id="updated"></span>
@@ -217,6 +218,15 @@ function render(d) {
   }
   if (r.menu_parity) document.getElementById("m-parity").innerHTML =
     `menu parity <b>${r.menu_parity.value}/512</b> ${ktag(r.menu_parity)}`;
+  const rm = d.roadmap_checks;
+  if (rm && rm.total) {
+    const pct = Math.round(100 * rm.covered / rm.total);
+    document.getElementById("m-roadmap").innerHTML =
+      `roadmap checks <b>${rm.covered}/${rm.total} covered by open PRs (${pct}%)</b> ` +
+      `<span class="bar"><i style="width:${pct}%"></i></span> ` +
+      `${rm.verified} verified · ${rm.partly} partly ` +
+      `<span class="tag kind-est" title="${esc(rm.source)}">proposal</span>`;
+  }
   if (d.hot_issues) document.getElementById("m-hot").innerHTML =
     `critical/high issues: <b>${d.hot_issues.uncovered}</b> uncovered of ${d.hot_issues.total}`;
   const tbody = document.getElementById("authors");
